@@ -2,6 +2,7 @@ plugins {
 	id 'java'
 	id 'org.springframework.boot' version '4.0.6'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'info.solidsoft.pitest' version '1.19.0-rc.2'
 }
 
 group = 'com.leonardo'
@@ -26,9 +27,27 @@ dependencies {
 	testImplementation 'org.testcontainers:junit-jupiter:1.21.3'
 	testImplementation 'org.testcontainers:mysql:1.21.3'
 	testImplementation 'io.rest-assured:rest-assured:5.5.6'
+	testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-tasks.named('test') {
+test {
 	useJUnitPlatform()
+}
+
+pitest {
+	junit5PluginVersion = '1.2.2'
+	targetClasses = [
+			'com.leonardo.order_api.controller.*',
+			'com.leonardo.order_api.service.*'
+	]
+	targetTests = [
+			'com.leonardo.order_api.controller.*',
+			'com.leonardo.order_api.service.*'
+	]
+	threads.set(4)
+	outputFormats = ['HTML', 'XML']
+	mutationThreshold.set(80)
+	coverageThreshold.set(70)
+	verbose.set(false)
 }

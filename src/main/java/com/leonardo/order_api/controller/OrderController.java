@@ -1,8 +1,11 @@
 package com.leonardo.order_api.controller;
 
 import com.leonardo.order_api.entity.Order;
+import com.leonardo.order_api.excel.OrderImportResult;
+import com.leonardo.order_api.service.OrderImportService;
 import com.leonardo.order_api.service.OrderService;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -11,9 +14,11 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService service;
+    private final OrderImportService importService;
 
-    public OrderController(OrderService service) {
+    public OrderController(OrderService service, OrderImportService importService) {
         this.service = service;
+        this.importService = importService;
     }
 
     @PostMapping
@@ -24,5 +29,10 @@ public class OrderController {
     @GetMapping
     public List<Order> listOrders() {
         return service.listOrders();
+    }
+
+    @PostMapping("/import")
+    public OrderImportResult importOrders(@RequestParam("file") MultipartFile file) {
+        return importService.importOrders(file);
     }
 }

@@ -1,6 +1,7 @@
 package com.leonardo.order_api.service;
 
 import com.leonardo.order_api.entity.Order;
+import com.leonardo.order_api.exception.OrderValidationException;
 import com.leonardo.order_api.repository.OrderRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,8 +60,8 @@ public class OrderServiceTest {
     void shouldThrowExceptionWhenPriceIsInvalid() {
         Order invalidOrder = new Order("Leonardo", "Notebook", 0.0);
 
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
+        OrderValidationException exception = assertThrows(
+                OrderValidationException.class,
                 () -> service.createOrder(invalidOrder)
         );
 

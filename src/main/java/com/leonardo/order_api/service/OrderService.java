@@ -1,6 +1,7 @@
 package com.leonardo.order_api.service;
 
 import com.leonardo.order_api.entity.Order;
+import com.leonardo.order_api.exception.OrderValidationException;
 import com.leonardo.order_api.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +24,7 @@ public class OrderService {
     public Order createOrder(Order order) {
 
         if (order.getPrice() <= 0) {
-            throw new RuntimeException("Price must be greater than zero");
+            throw new OrderValidationException("Price must be greater than zero");
         }
 
         return repository.save(order);

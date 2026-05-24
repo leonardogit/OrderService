@@ -21,6 +21,7 @@ repositories {
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.apache.poi:poi-ooxml:5.5.1'
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
@@ -39,10 +40,12 @@ pitest {
 	junit5PluginVersion = '1.2.2'
 	targetClasses = [
 			'com.leonardo.order_api.controller.*',
+			'com.leonardo.order_api.excel.*',
 			'com.leonardo.order_api.service.*'
 	]
 	targetTests = [
 			'com.leonardo.order_api.controller.*',
+			'com.leonardo.order_api.excel.*',
 			'com.leonardo.order_api.service.*'
 	]
 	threads.set(4)

@@ -98,9 +98,9 @@ def extract_output_text(response):
 
 
 def call_claude(prompt):
-    api_key = os.getenv("ANTHROPIC_API_KEY")
+    api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
     # Modelo configurável via variável, com fallback para claude-sonnet-4-5
-    model = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5-20251001")
+    model = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5-20251001").strip()
 
     if not api_key:
         write_review(

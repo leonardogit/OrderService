@@ -89,70 +89,121 @@ def build_prompt():
 
 
 def extract_output_text(response):
-    if response.get("output_text"):
-        return response["output_text"]
-
+    # Anthropic retorna: {"content": [{"type": "text", "text": "..."}]}
     parts = []
-    for item in response.get("output", []):
-        for content in item.get("content", []):
-            if content.get("type") in {"output_text", "text"} and content.get("text"):
-                parts.append(content["text"])
-
+    for block in response.get("content", []):
+        if block.get("type") == "text" and block.get("text"):
+            parts.append(block["text"])
     return "\n".join(parts).strip()
 
 
-def call_openai(prompt):
-    api_key = os.getenv("OPENAI_API_KEY")
-    model = os.getenv("OPENAI_MODEL", "gpt-5.2")
+def call_claude(prompt):
+    api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    # Modelo configurável via variável, com fallback para claude-sonnet-4-5
+    model = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5-20251001").strip()
 
     if not api_key:
         write_review(
             """
             ## AI Quality Review
 
-            A revisao por IA foi configurada, mas ainda nao executou porque o secret `OPENAI_API_KEY` nao esta disponivel para este workflow.
+            A revisao por IA foi configurada, mas ainda nao executou porque o secret `ANTHROPIC_API_KEY` nao esta disponivel para este workflow.
 
             ### Proximo passo
-            Configure `OPENAI_API_KEY` em `Settings > Secrets and variables > Actions > Repository secrets`.
+            Configure `ANTHROPIC_API_KEY` em `Settings > Secrets and variables > Actions > Repository secrets`.
 
-            Opcionalmente, configure `OPENAI_MODEL` em `Settings > Secrets and variables > Actions > Variables`. Se nao for definido, o workflow usara `gpt-5.2`.
+            Opcionalmente, configure `ANTHROPIC_MODEL` em `Settings > Secrets and variables > Actions > Variables`. Se nao for definido, o workflow usara `claude-sonnet-4-5-20251001`.
             """
         )
         return
 
+    system_prompt = textwrap.dedent(
+        """
+        You are a senior QA engineer and software quality reviewer with deep expertise in
+        Java, Spring Boot, REST APIs, and automated testing (JUnit 5, Mockito, Testcontainers,
+        REST-assured). Your role is to critically evaluate pull requests from a quality
+        assurance perspective — not just code style, but testability, correctness, risk, and
+        maintainability.
+
+        Review the pull request using ALL of the context provided: the diff, the full test
+        output, the list of changed files, and the project snapshot. Base every observation
+        strictly on what is present in the provided context. Do not invent behavior that is
+        not supported by the diff or the code.
+
+        Respond entirely in Brazilian Portuguese using concise, actionable Markdown.
+
+        ---
+
+        Required output structure (use exactly these headings):
+
+        ## AI Quality Review
+
+        ### Resumo tecnico
+        Summarize what this PR actually changes in 3–5 sentences. Focus on behavior, not
+        file names. Mention which layers are affected (controller, service, repository,
+        config, CI, tests).
+
+        ### Riscos de qualidade
+        List every quality risk you identify. For each risk, state:
+        - The specific file and location (class, method, or config key) where it originates.
+        - Why it is a risk (correctness, security, data integrity, contract breakage, etc.).
+        - Classify its severity: **Alto**, **Medio**, **Baixo**, or **Nenhum risco relevante**.
+
+        Focus on: missing or incorrect validations, unhandled edge cases, error responses
+        returning the wrong HTTP status, exposed secrets or credentials, untested code paths,
+        tight coupling between layers (e.g. JPA entity used as API DTO), missing CI steps
+        that were configured but never executed (e.g. pitest defined in build.gradle but
+        absent from the workflow), and any regression risk from the changed code.
+
+        ### Avaliacao dos testes
+        Evaluate the quality and completeness of the tests included in this PR:
+        - Which scenarios are covered (happy path, negative, edge cases)?
+        - Which important scenarios are missing?
+        - Are the tests well-structured, readable, and maintainable?
+        - Do the unit tests properly isolate the unit under test (correct use of mocks)?
+        - Do the integration tests reflect realistic production behavior?
+        - If the Gradle test output shows failures or errors, describe them precisely.
+        - State the overall test coverage impression: Boa, Parcial, or Insuficiente.
+
+        ### Plano de execucao de testes
+        Provide a concrete, prioritized test plan specific to this PR. Organize it into:
+
+        **Testes unitarios** — classes/methods that must be unit-tested, including cases
+        not yet covered.
+
+        **Testes de integracao / API** — HTTP scenarios to validate via REST-assured or
+        similar, including expected status codes and response bodies.
+
+        **Testes de regressao** — existing behavior that could be broken by this PR and
+        must be re-validated.
+
+        **Testes exploratórios** — manual or ad-hoc scenarios worth investigating given
+        the nature of the changes.
+
+        ### Sugestoes objetivas
+        List concrete, actionable improvements the author should consider. Each suggestion
+        must reference the specific file and explain the benefit. Keep it practical — no
+        generic advice. Examples: replace RuntimeException with a mapped custom exception,
+        add @Valid + Bean Validation annotations, extract DTO from JPA entity, add pitest
+        step to ci.yml, move credentials to environment variables.
+        """
+    ).strip()
+
     payload = {
         "model": model,
-        "store": False,
-        "max_output_tokens": 4000,
-        "instructions": textwrap.dedent(
-            """
-            You are a senior QA engineer and software quality reviewer.
-            Review the pull request using the complete context provided.
-
-            Respond in Brazilian Portuguese with concise, actionable Markdown.
-            Do not invent changed behavior that is not supported by the diff.
-            Prefer concrete observations tied to files, tests, risks, and business behavior.
-
-            Required structure:
-            ## AI Quality Review
-            ### Resumo tecnico
-            ### Riscos de qualidade
-            ### Avaliacao dos testes
-            ### Plano de execucao de testes
-            ### Sugestoes objetivas
-
-            For the test plan, include unit, integration/API, regression, and exploratory scenarios when relevant.
-            Classify risks as Alto, Medio, Baixo, or Nenhum risco relevante.
-            """
-        ).strip(),
-        "input": prompt,
+        "max_tokens": 4000,
+        "system": system_prompt,
+        "messages": [
+            {"role": "user", "content": prompt}
+        ],
     }
 
     request = urllib.request.Request(
-        "https://api.openai.com/v1/responses",
+        "https://api.anthropic.com/v1/messages",
         data=json.dumps(payload).encode("utf-8"),
         headers={
-            "Authorization": f"Bearer {api_key}",
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
             "Content-Type": "application/json",
         },
         method="POST",
@@ -197,4 +248,4 @@ def call_openai(prompt):
 
 
 if __name__ == "__main__":
-    call_openai(build_prompt())
+    call_claude(build_prompt())
